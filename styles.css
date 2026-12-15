@@ -203,3 +203,40 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 21px
   .comparison-grid > div { display: flex; align-items: baseline; justify-content: space-between; }
   footer { flex-direction: column; }
 }
+
+@media (min-width: 900px) {
+  .topbar { height: 60px; }
+  .workspace {
+    grid-template-columns: minmax(0, .86fr) minmax(0, .86fr) minmax(0, 1.3fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .setup, .monitor, .calibration { grid-column: auto; grid-row: auto; }
+  .panel { padding: 16px; border-radius: 9px; }
+  .panel-heading { gap: 8px; }
+  .panel-heading h2 { margin-top: 4px; font-size: 18px; }
+  .helper { margin: 7px 0 12px; font-size: 11px; line-height: 1.45; }
+  .setup .field-label { margin: 9px 0 5px; }
+  .setup select { padding: 8px 30px 8px 10px; }
+  .button { min-height: 36px; }
+  .button-secondary { margin-top: 12px; }
+  .connection-status { min-height: 12px; margin: 7px 0 3px; }
+  .browser-note { font-size: 9px; }
+  .pitch-readout { min-height: 94px; padding: 8px 0 4px; }
+  .note-name { min-width: 78px; font-size: 54px; }
+  .tuner { margin-top: 16px; }
+  .calibration .helper { margin-bottom: 10px; }
+  .cycle-readout { align-items: stretch; flex-direction: column; gap: 10px; padding: 10px 0; }
+  .cycle-state { gap: 6px; }
+  .cycle-state strong { font-size: clamp(26px, 3vw, 38px); }
+  .cycle-frequency { font-size: clamp(18px, 2vw, 24px); }
+  .cycle-note { font-size: 10px; }
+  .button-cycle { width: 100%; }
+  .result-card { gap: 10px; padding: 14px; }
+  .comparison-grid { grid-template-columns: 1fr; gap: 5px; padding-bottom: 8px; }
+  .comparison-grid > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .comparison-grid strong { font-size: 11px; }
+  .comparison-result strong { font-size: clamp(22px, 2.4vw, 32px); }
+  .result-detail { font-size: 9px; }
+  footer { padding: 11px 0 14px; }
+}
