@@ -34,6 +34,7 @@ const COMPARISON_NOTES = [60, 72];
 const CYCLE_NOTES = [LOW_NOTE, ...COMPARISON_NOTES];
 const NOTE_INTERVAL_MS = 2000;
 const SETTLE_TIME_MS = 300;
+const STABLE_PITCH_SAMPLES = 5;
 const TOLERANCE_CENTS_PER_OCTAVE = 2;
 const REQUIRED_GOOD_CYCLES = 2;
 let midiAccess;
@@ -262,6 +263,33 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+function showComparison(note, measuredFrequency, referenceFrequency) {
+  const octaveSpan = (note - LOW_NOTE) / 12;
+  const expectedFrequency = referenceFrequency * 2 ** octaveSpan;
+  const errorPerOctave = 1200 * Math.log2(measuredFrequency / expectedFrequency) / octaveSpan;
+  const differenceHz = measuredFrequency - expectedFrequency;
+  const targetNoteName = midiNoteName(note);
+  const inRange = Math.abs(errorPerOctave) <= TOLERANCE_CENTS_PER_OCTAVE;
+
+  latestNoteLabel.textContent = `LATEST ${targetNoteName} / MIDI ${note}`;
+  expectedNoteLabel.textContent = `EXPECTED ${targetNoteName} (${2 ** octaveSpan}× C2)`;
+  comparisonLabel.textContent = `${targetNoteName} DISTANCE FROM TARGET`;
+  highValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
+  expectedValue.textContent = `${expectedFrequency.toFixed(2)} Hz`;
+
+  if (inRange) {
+    comparisonResult.dataset.state = 'close';
+    trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz from target · IN RANGE`;
+    trackingDetail.textContent = `${targetNoteName} is within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave of the latest C2 reference.`;
+  } else {
+    const belowTarget = differenceHz < 0;
+    comparisonResult.dataset.state = belowTarget ? 'under' : 'over';
+    trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz ${belowTarget ? 'below' : 'above'} target`;
+    trackingDetail.textContent = `Adjust scale ${belowTarget ? 'up' : 'down'} · ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)} cents per octave.`;
+  }
+  return inRange;
+}
+
 function setCalibrationState(running) {
   calibrationRunning = running;
   connectButton.disabled = running;
@@ -328,17 +356,29 @@ async function runCalibration(session, output) {
       const measureAfter = startedAt + SETTLE_TIME_MS;
       const noteEndsAt = startedAt + NOTE_INTERVAL_MS;
       const samples = [];
-      while (performance.now() < noteEndsAt && calibrationRunning && session === calibrationSession) {
+      let comparisonFrequency = null;
+      let comparisonInRange = false;
+      let feedbackVisibleUntil = null;
+      while (
+        performance.now() < Math.max(noteEndsAt, feedbackVisibleUntil ?? noteEndsAt) &&
+        calibrationRunning &&
+        session === calibrationSession
+      ) {
         if (performance.now() >= measureAfter && detectedFrequency) {
           samples.push(detectedFrequency);
           cycleFrequency.textContent = `${detectedFrequency.toFixed(2)} Hz`;
+          if (note !== LOW_NOTE && comparisonFrequency === null && samples.length >= STABLE_PITCH_SAMPLES) {
+            comparisonFrequency = median(samples);
+            comparisonInRange = showComparison(note, comparisonFrequency, latestLowFrequency);
+            feedbackVisibleUntil = performance.now() + 1000;
+          }
         }
         await new Promise(resolve => setTimeout(resolve, 50));
       }
 
       if (!calibrationRunning || session !== calibrationSession) return;
       if (activeNote === noteActivation) releaseActiveNote();
-      if (samples.length < 10) {
+      if (samples.length < STABLE_PITCH_SAMPLES) {
         const message = `No stable pitch on MIDI ${note}. Check the audio input and oscillator level.`;
         trackingResult.textContent = 'Pitch not detected';
         trackingDetail.textContent = message;
@@ -354,27 +394,7 @@ async function runCalibration(session, output) {
         lowValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
       } else {
         if (latestLowFrequency === null) continue;
-        const octaveSpan = (note - LOW_NOTE) / 12;
-        const expectedFrequency = latestLowFrequency * 2 ** octaveSpan;
-        const errorPerOctave = 1200 * Math.log2(measuredFrequency / expectedFrequency) / octaveSpan;
-        const differenceHz = measuredFrequency - expectedFrequency;
-        const noteName = midiNoteName(note);
-        latestNoteLabel.textContent = `LATEST ${noteName} / MIDI ${note}`;
-        expectedNoteLabel.textContent = `EXPECTED ${noteName} (${2 ** octaveSpan}× C2)`;
-        comparisonLabel.textContent = `${noteName} DISTANCE FROM TARGET`;
-        highValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
-        expectedValue.textContent = `${expectedFrequency.toFixed(2)} Hz`;
-        if (Math.abs(errorPerOctave) <= TOLERANCE_CENTS_PER_OCTAVE) {
-          comparisonResult.dataset.state = 'close';
-          trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz from target · IN RANGE`;
-          trackingDetail.textContent = `${noteName} is within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave of the latest C2 reference.`;
-        } else {
-          allUpperNotesInRange = false;
-          const direction = differenceHz < 0 ? 'below' : 'above';
-          comparisonResult.dataset.state = differenceHz < 0 ? 'under' : 'over';
-          trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz ${direction} target`;
-          trackingDetail.textContent = `Adjust scale ${differenceHz < 0 ? 'up' : 'down'} · ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)} cents per octave.`;
-        }
+        allUpperNotesInRange = allUpperNotesInRange && comparisonInRange;
       }
     }
     if (!calibrationRunning || session !== calibrationSession) return;
