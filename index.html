@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101311">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c4f36b'/%3E%3Ctext x='7' y='24' font-family='Arial' font-size='25' font-weight='700' fill='%23172010'%3EV%3C/text%3E%3C/svg%3E">
+    <title>VCO Scaler</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="VCO Scaler home">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <span>VCO <span class="brand-light">SCALER</span></span>
+        </a>
+        <span class="privacy"><span class="privacy-dot"></span> AUDIO STAYS ON YOUR DEVICE</span>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">BENCH TOOL / 01</p>
+        <h1>Dial in your <span>VCO.</span></h1>
+        <p class="intro-copy">Send reference notes over MIDI, listen to your oscillator, and see exactly how its tuning tracks across octaves.</p>
+      </section>
+
+      <section class="workspace" aria-label="VCO calibration workspace">
+        <div class="setup panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">01 / CONNECTIONS</p>
+              <h2>Connect your setup</h2>
+            </div>
+            <span class="step-number">01</span>
+          </div>
+          <p class="helper">MIDI drives your CV interface; audio input listens to the VCO output.</p>
+
+          <label class="field-label" for="midi-output">MIDI output</label>
+          <div class="select-wrap">
+            <select id="midi-output" aria-label="MIDI output">
+              <option value="">No MIDI output connected</option>
+            </select>
+            <span class="select-chevron" aria-hidden="true"></span>
+          </div>
+
+          <label class="field-label" for="audio-input">Audio input</label>
+          <div class="select-wrap">
+            <select id="audio-input" aria-label="Audio input">
+              <option value="">Default audio input</option>
+            </select>
+            <span class="select-chevron" aria-hidden="true"></span>
+          </div>
+
+          <button class="button button-secondary connect-button" id="connect-button" type="button">Connect devices <span aria-hidden="true">↗</span></button>
+          <p class="connection-status" id="connection-status" role="status">Waiting for device access</p>
+          <p class="browser-note">Use a modern Chrome or Edge browser over HTTPS or localhost for MIDI and audio access.</p>
+        </div>
+
+        <div class="monitor panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">LIVE INPUT</p>
+              <h2>Oscillator monitor</h2>
+            </div>
+            <span class="live-status"><span class="live-dot" id="live-dot"></span><span id="live-label">NOT LISTENING</span></span>
+          </div>
+
+          <div class="pitch-readout" aria-live="polite">
+            <div class="note-name" id="note-name">—</div>
+            <div class="pitch-details">
+              <span class="frequency" id="frequency">— <small>Hz</small></span>
+              <span class="cents" id="cents">Play a note to begin</span>
+            </div>
+          </div>
+
+          <div class="meter" aria-label="Input level">
+            <div class="meter-track"><span class="meter-fill" id="meter-fill"></span></div>
+            <span class="meter-label" id="meter-label">INPUT LEVEL</span>
+          </div>
+
+          <div class="tuner" aria-label="Pitch deviation from nearest note">
+            <div class="tuner-scale"><span>−50¢</span><span>IN TUNE</span><span>+50¢</span></div>
+            <div class="tuner-track"><span class="tuner-center"></span><span class="tuner-needle" id="tuner-needle"></span></div>
+          </div>
+        </div>
+
+        <div class="calibration panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">02 / TRACKING CHECK</p>
+              <h2>Measure an octave span</h2>
+            </div>
+            <span class="step-number">02</span>
+          </div>
+          <p class="helper">Capture two steady pitches. Keep the oscillator waveform clean and the input level out of the red.</p>
+
+          <div class="calibration-controls">
+            <label class="field-group">
+              <span class="field-label">Starting note</span>
+              <span class="control-wrap">
+                <select id="root-note" aria-label="Starting note">
+                  <option value="36">C2</option>
+                  <option value="48" selected>C3</option>
+                  <option value="60">C4</option>
+                  <option value="72">C5</option>
+                </select>
+                <span class="select-chevron" aria-hidden="true"></span>
+              </span>
+            </label>
+            <label class="field-group">
+              <span class="field-label">Span</span>
+              <span class="control-wrap">
+                <select id="octave-span" aria-label="Octave span">
+                  <option value="1">1 octave</option>
+                  <option value="2" selected>2 octaves</option>
+                  <option value="3">3 octaves</option>
+                </select>
+                <span class="select-chevron" aria-hidden="true"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="capture-row">
+            <div class="capture-point">
+              <span class="point-label"><span class="point-dot low-dot"></span>LOW POINT</span>
+              <span class="point-note" id="low-note-label">C3 <small>MIDI 48</small></span>
+              <span class="point-value" id="low-value">Not captured</span>
+            </div>
+            <button class="button button-capture" id="capture-low" type="button">Capture low <span aria-hidden="true">↓</span></button>
+          </div>
+          <div class="capture-row">
+            <div class="capture-point">
+              <span class="point-label"><span class="point-dot high-dot"></span>HIGH POINT</span>
+              <span class="point-note" id="high-note-label">C5 <small>MIDI 72</small></span>
+              <span class="point-value" id="high-value">Not captured</span>
+            </div>
+            <button class="button button-capture" id="capture-high" type="button">Capture high <span aria-hidden="true">↑</span></button>
+          </div>
+
+          <div class="result-card" id="result-card">
+            <span class="result-label">TRACKING RESULT</span>
+            <span class="result-value" id="tracking-result">Capture both points</span>
+            <span class="result-detail" id="tracking-detail">The ideal scale is 1 V/octave (1200 cents per octave).</span>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <span>VCO SCALER <span class="footer-divider">/</span> A PRECISION TOOL FOR ANALOG SYNTHS</span>
+        <span>NO AUDIO IS RECORDED OR UPLOADED</span>
+      </footer>
+      <div class="toast" id="toast" role="alert" hidden></div>
+    </main>
+  </body>
+</html>
