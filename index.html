@@ -88,60 +88,30 @@
         <div class="calibration panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">02 / TRACKING CHECK</p>
-              <h2>Measure an octave span</h2>
+              <p class="eyebrow">02 / AUTO SCALE CHECK</p>
+              <h2>Cycle and compare</h2>
             </div>
             <span class="step-number">02</span>
           </div>
-          <p class="helper">Capture two steady pitches. Keep the oscillator waveform clean and the input level out of the red.</p>
+          <p class="helper">Alternates MIDI 36 (C2) and 60 (C4) every 5 seconds. Each C4 reading is compared with 4× the latest C2 reading, so the reference frequency is recalculated every cycle.</p>
 
-          <div class="calibration-controls">
-            <label class="field-group">
-              <span class="field-label">Starting note</span>
-              <span class="control-wrap">
-                <select id="root-note" aria-label="Starting note">
-                  <option value="36">C2</option>
-                  <option value="48" selected>C3</option>
-                  <option value="60">C4</option>
-                  <option value="72">C5</option>
-                </select>
-                <span class="select-chevron" aria-hidden="true"></span>
-              </span>
-            </label>
-            <label class="field-group">
-              <span class="field-label">Span</span>
-              <span class="control-wrap">
-                <select id="octave-span" aria-label="Octave span">
-                  <option value="1">1 octave</option>
-                  <option value="2" selected>2 octaves</option>
-                  <option value="3">3 octaves</option>
-                </select>
-                <span class="select-chevron" aria-hidden="true"></span>
-              </span>
-            </label>
-          </div>
-
-          <div class="capture-row">
-            <div class="capture-point">
-              <span class="point-label"><span class="point-dot low-dot"></span>LOW POINT</span>
-              <span class="point-note" id="low-note-label">C3 <small>MIDI 48</small></span>
-              <span class="point-value" id="low-value">Not captured</span>
+          <div class="cycle-readout">
+            <div class="cycle-state">
+              <span class="point-label"><span class="live-dot" id="cycle-dot"></span>CALIBRATION</span>
+              <strong id="cycle-status">Ready to start</strong>
+              <span class="cycle-note" id="cycle-note">Waiting for MIDI and audio connections</span>
             </div>
-            <button class="button button-capture" id="capture-low" type="button">Capture low <span aria-hidden="true">↓</span></button>
-          </div>
-          <div class="capture-row">
-            <div class="capture-point">
-              <span class="point-label"><span class="point-dot high-dot"></span>HIGH POINT</span>
-              <span class="point-note" id="high-note-label">C5 <small>MIDI 72</small></span>
-              <span class="point-value" id="high-value">Not captured</span>
-            </div>
-            <button class="button button-capture" id="capture-high" type="button">Capture high <span aria-hidden="true">↑</span></button>
+            <button class="button button-cycle" id="cycle-button" type="button">Start auto-scaling <span aria-hidden="true">↻</span></button>
           </div>
 
           <div class="result-card" id="result-card">
-            <span class="result-label">TRACKING RESULT</span>
-            <span class="result-value" id="tracking-result">Capture both points</span>
-            <span class="result-detail" id="tracking-detail">The ideal scale is 1 V/octave (1200 cents per octave).</span>
+            <div class="comparison-grid">
+              <div><span class="result-label">LATEST C2 / MIDI 36</span><strong id="low-value">— Hz</strong></div>
+              <div><span class="result-label">LATEST C4 / MIDI 60</span><strong id="high-value">— Hz</strong></div>
+              <div><span class="result-label">EXPECTED C4 (4× C2)</span><strong id="expected-value">— Hz</strong></div>
+            </div>
+            <span class="result-value" id="tracking-result">Start the cycle to measure</span>
+            <span class="result-detail" id="tracking-detail">The app will keep checking until tracking is within ±2 cents per octave for two consecutive cycles.</span>
           </div>
         </div>
       </section>

@@ -163,26 +163,25 @@ select {
 .tuner-needle { position: absolute; left: 50%; top: -7px; width: 3px; height: 14px; border-radius: 2px; background: var(--green); box-shadow: 0 0 8px rgba(196, 243, 107, .5); transform: translateX(-50%); transition: left .15s; }
 
 .calibration { grid-column: 1 / -1; }
-.calibration .helper { max-width: 660px; margin-bottom: 19px; }
-.calibration-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 450px; margin-bottom: 15px; }
-.field-group { min-width: 0; }
-.field-group .field-label { margin-top: 0; }
-.control-wrap select { padding-top: 9px; padding-bottom: 9px; }
-.capture-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid rgba(216, 229, 213, .09); }
-.capture-point { display: grid; grid-template-columns: minmax(105px, .7fr) 1fr; gap: 5px 16px; align-items: center; }
-.point-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; color: #89948b; font-size: 9px; }
-.point-dot { width: 6px; height: 6px; border-radius: 50%; background: #a6b0a7; }
-.high-dot { background: var(--green); }
-.point-note { color: var(--text); font: 14px var(--mono); }
-.point-note small { margin-left: 5px; color: #758078; font-size: 9px; }
-.point-value { color: #859087; font: 10px var(--mono); }
-.button-capture { min-width: 142px; padding: 0 12px; border-color: #414a42; background: #202721; color: #d3dbd1; text-align: left; }
-.button-capture:hover { border-color: #83966d; color: var(--green); }
-.button-capture span { float: right; color: var(--green); font-size: 17px; line-height: 14px; }
-.result-card { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 14px; margin-top: 9px; padding: 13px 15px; border: 1px solid #39483a; border-radius: 6px; background: rgba(36, 49, 36, .44); }
+.calibration .helper { max-width: 700px; margin-bottom: 19px; }
+.point-label { display: flex; align-items: center; gap: 7px; color: #89948b; font-size: 9px; }
+.cycle-readout { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 0; border-top: 1px solid rgba(216, 229, 213, .09); }
+.cycle-state { display: grid; gap: 7px; }
+.cycle-state strong { color: var(--text); font: 500 15px var(--display); }
+.cycle-note { color: #859087; font: 10px var(--mono); }
+.cycle-readout .live-dot { display: inline-block; background: #545d56; }
+.cycle-readout .live-dot.active { background: var(--green); box-shadow: 0 0 12px rgba(196, 243, 107, .7); }
+.button-cycle { min-width: 158px; padding: 0 13px; border-color: #71844e; background: #273323; color: var(--green); text-align: left; }
+.button-cycle:hover { background: #303d2b; }
+.button-cycle span { float: right; font-size: 17px; }
+.button-cycle.stop { border-color: #74443d; background: #30221f; color: #ff9a87; }
+.result-card { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 3px; padding: 14px 15px; border: 1px solid #39483a; border-radius: 6px; background: rgba(36, 49, 36, .44); }
+.comparison-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-bottom: 11px; border-bottom: 1px solid rgba(216, 229, 213, .09); }
+.comparison-grid > div { display: grid; gap: 6px; }
+.comparison-grid strong { color: #e4e9e1; font: 12px var(--mono); }
 .result-label { color: #8b9b80; font-size: 9px; }
 .result-value { color: var(--green); font: 500 15px var(--mono); }
-.result-detail { flex-basis: 100%; color: #89938a; font-size: 10px; }
+.result-detail { color: #89938a; font-size: 10px; line-height: 1.5; }
 footer { display: flex; justify-content: space-between; gap: 12px; padding: 21px 0 28px; color: #68736a; font-size: 8px; }
 .footer-divider { padding: 0 4px; color: var(--green-dim); }
 .toast { position: fixed; right: 22px; bottom: 22px; z-index: 5; max-width: min(420px, calc(100vw - 44px)); padding: 13px 16px; border: 1px solid #88534c; border-radius: 7px; background: #2a1c1a; color: #ffd1c9; font-size: 12px; box-shadow: 0 8px 30px #0008; }
@@ -201,8 +200,9 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 21px
   .panel { padding: 18px; }
   .pitch-readout { gap: 12px; }
   .note-name { min-width: 90px; font-size: 58px; }
-  .capture-point { grid-template-columns: 1fr; gap: 5px; }
-  .point-note small { margin-left: 2px; }
-  .button-capture { min-width: 122px; }
+  .cycle-readout { align-items: flex-start; flex-direction: column; }
+  .button-cycle { width: 100%; }
+  .comparison-grid { grid-template-columns: 1fr; }
+  .comparison-grid > div { display: flex; align-items: baseline; justify-content: space-between; }
   footer { flex-direction: column; }
 }

@@ -10,21 +10,24 @@ const centsDisplay = document.querySelector('#cents');
 const meterFill = document.querySelector('#meter-fill');
 const meterLabel = document.querySelector('#meter-label');
 const tunerNeedle = document.querySelector('#tuner-needle');
-const rootNoteSelect = document.querySelector('#root-note');
-const octaveSpanSelect = document.querySelector('#octave-span');
-const lowNoteLabel = document.querySelector('#low-note-label');
-const highNoteLabel = document.querySelector('#high-note-label');
+const cycleDot = document.querySelector('#cycle-dot');
+const cycleStatus = document.querySelector('#cycle-status');
+const cycleNote = document.querySelector('#cycle-note');
+const cycleButton = document.querySelector('#cycle-button');
 const lowValue = document.querySelector('#low-value');
 const highValue = document.querySelector('#high-value');
+const expectedValue = document.querySelector('#expected-value');
 const trackingResult = document.querySelector('#tracking-result');
 const trackingDetail = document.querySelector('#tracking-detail');
-const captureLowButton = document.querySelector('#capture-low');
-const captureHighButton = document.querySelector('#capture-high');
 const toast = document.querySelector('#toast');
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const CAPTURE_SETTLE_MS = 850;
-const CAPTURE_DURATION_MS = 900;
+const LOW_NOTE = 36;
+const HIGH_NOTE = 60;
+const NOTE_INTERVAL_MS = 5000;
+const SETTLE_TIME_MS = 750;
+const TOLERANCE_CENTS_PER_OCTAVE = 2;
+const REQUIRED_GOOD_CYCLES = 2;
 let midiAccess;
 let audioContext;
 let analyser;
@@ -33,18 +36,14 @@ let audioSource;
 let animationFrame;
 let selectedOutput;
 let detectedFrequency = null;
-let captureInProgress = false;
 let activeNote = null;
-let lowMeasurement = null;
-let highMeasurement = null;
+let calibrationRunning = false;
+let calibrationSession = 0;
+let goodComparisons = 0;
 let toastTimer;
 
 function midiNoteName(note) {
   return `${NOTE_NAMES[note % 12]}${Math.floor(note / 12) - 1}`;
-}
-
-function frequencyForMidi(note) {
-  return 440 * 2 ** ((note - 69) / 12);
 }
 
 function populateMidiOutputs() {
@@ -230,19 +229,6 @@ function updatePitch() {
   animationFrame = requestAnimationFrame(updatePitch);
 }
 
-function updateReferenceLabels() {
-  const lowNote = Number(rootNoteSelect.value);
-  const highNote = lowNote + Number(octaveSpanSelect.value) * 12;
-  lowNoteLabel.innerHTML = `${midiNoteName(lowNote)} <small>MIDI ${lowNote}</small>`;
-  highNoteLabel.innerHTML = `${midiNoteName(highNote)} <small>MIDI ${highNote}</small>`;
-  lowMeasurement = null;
-  highMeasurement = null;
-  lowValue.textContent = 'Not captured';
-  highValue.textContent = 'Not captured';
-  trackingResult.textContent = 'Capture both points';
-  trackingDetail.textContent = 'The ideal scale is 1 V/octave (1200 cents per octave).';
-}
-
 function sendNote(note, velocity, output = selectedOutput) {
   if (!output) throw new Error('Select a MIDI output first, then connect your MIDI-to-CV interface.');
   output.send([0x90, note, velocity]);
@@ -252,72 +238,115 @@ function releaseNote(note, output = selectedOutput) {
   output?.send([0x80, note, 0]);
 }
 
-async function capturePoint(kind) {
-  const button = kind === 'low' ? captureLowButton : captureHighButton;
-  const note = Number(rootNoteSelect.value) + (kind === 'high' ? Number(octaveSpanSelect.value) * 12 : 0);
-  if (!audioStream) {
-    showError('Connect an audio input before capturing a point.');
-    return;
-  }
-  if (!selectedOutput) {
-    showError('Select a MIDI output and connect your MIDI-to-CV interface before capturing a point.');
-    return;
-  }
-  if (captureInProgress) return;
-
-  captureInProgress = true;
-  captureLowButton.disabled = true;
-  captureHighButton.disabled = true;
-  button.textContent = 'Sending note…';
-  const output = selectedOutput;
+function releaseActiveNote() {
+  if (!activeNote) return;
+  const { note, output } = activeNote;
+  activeNote = null;
   try {
-    sendNote(note, 100, output);
-    activeNote = { note, output };
-    button.textContent = 'Listening…';
-    await new Promise(resolve => setTimeout(resolve, CAPTURE_SETTLE_MS));
-    const samples = [];
-    const deadline = performance.now() + CAPTURE_DURATION_MS;
-    while (performance.now() < deadline) {
-      if (detectedFrequency) samples.push(detectedFrequency);
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    if (samples.length < 5) throw new Error('No stable pitch detected. Check the audio input and oscillator level, then try again.');
-    samples.sort((a, b) => a - b);
-    const measured = samples[Math.floor(samples.length / 2)];
-    if (kind === 'low') {
-      lowMeasurement = { note, frequency: measured };
-      lowValue.textContent = `${measured.toFixed(2)} Hz`;
-    } else {
-      highMeasurement = { note, frequency: measured };
-      highValue.textContent = `${measured.toFixed(2)} Hz`;
-    }
-    updateTrackingResult();
-  } catch (error) {
-    showError(error.message);
-  } finally {
     releaseNote(note, output);
-    activeNote = null;
-    button.innerHTML = kind === 'low' ? 'Capture low <span aria-hidden="true">↓</span>' : 'Capture high <span aria-hidden="true">↑</span>';
-    captureInProgress = false;
-    captureLowButton.disabled = false;
-    captureHighButton.disabled = false;
+  } catch (error) {
+    showError(`Could not release MIDI note ${note}: ${error.message}`);
   }
 }
 
-function updateTrackingResult() {
-  if (!lowMeasurement || !highMeasurement) return;
-  const octaveCount = (highMeasurement.note - lowMeasurement.note) / 12;
-  const actualCentsPerOctave = 1200 * Math.log2(highMeasurement.frequency / lowMeasurement.frequency) / octaveCount;
-  const error = actualCentsPerOctave - 1200;
-  const lowOffset = 1200 * Math.log2(lowMeasurement.frequency / frequencyForMidi(lowMeasurement.note));
-  const highOffset = 1200 * Math.log2(highMeasurement.frequency / frequencyForMidi(highMeasurement.note));
-  const direction = error > 0 ? 'sharp' : 'flat';
-  const roundedError = Math.abs(error).toFixed(1);
-  trackingResult.textContent = `${actualCentsPerOctave.toFixed(1)} cents / octave`;
-  if (Math.abs(error) < 2) {
-    trackingDetail.textContent = `Excellent tracking. Scale error is ${error >= 0 ? '+' : ''}${error.toFixed(1)} cents per octave; low-point tuning offset is ${lowOffset >= 0 ? '+' : ''}${lowOffset.toFixed(1)} cents.`;
-  } else {
-    trackingDetail.textContent = `The upper point is ${roundedError} cents ${direction} per octave. Low point: ${lowOffset >= 0 ? '+' : ''}${lowOffset.toFixed(1)}¢; high point: ${highOffset >= 0 ? '+' : ''}${highOffset.toFixed(1)}¢ from equal temperament.`;
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function setCalibrationState(running) {
+  calibrationRunning = running;
+  connectButton.disabled = running;
+  midiOutputSelect.disabled = running;
+  audioInputSelect.disabled = running;
+  cycleDot.classList.toggle('active', running);
+  cycleButton.classList.toggle('stop', running);
+  cycleButton.innerHTML = running
+    ? 'Stop auto-scaling <span aria-hidden="true">■</span>'
+    : 'Start auto-scaling <span aria-hidden="true">↻</span>';
+}
+
+function stopCalibration(message, detail = '') {
+  releaseActiveNote();
+  calibrationSession++;
+  setCalibrationState(false);
+  cycleStatus.textContent = message;
+  cycleNote.textContent = detail;
+}
+
+function finishCalibration(message, detail) {
+  calibrationSession++;
+  setCalibrationState(false);
+  cycleStatus.textContent = message;
+  cycleNote.textContent = detail;
+}
+
+async function runCalibration(session, output) {
+  let latestLowFrequency = null;
+  while (calibrationRunning && session === calibrationSession) {
+    for (const note of [LOW_NOTE, HIGH_NOTE]) {
+      if (!calibrationRunning || session !== calibrationSession) return;
+      try {
+        sendNote(note, 100, output);
+        activeNote = { note, output };
+      } catch (error) {
+        showError(`Could not send MIDI note ${note}: ${error.message}`);
+        stopCalibration('Could not send MIDI', 'Check that your MIDI output is still connected.');
+        return;
+      }
+
+      cycleStatus.textContent = `Measuring MIDI ${note} (${midiNoteName(note)})`;
+      cycleNote.textContent = `Hold steady · next note in ${NOTE_INTERVAL_MS / 1000} seconds`;
+      const startedAt = performance.now();
+      const measureAfter = startedAt + SETTLE_TIME_MS;
+      const noteEndsAt = startedAt + NOTE_INTERVAL_MS;
+      const samples = [];
+      while (performance.now() < noteEndsAt && calibrationRunning && session === calibrationSession) {
+        if (performance.now() >= measureAfter && detectedFrequency) samples.push(detectedFrequency);
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+
+      releaseActiveNote();
+      if (!calibrationRunning || session !== calibrationSession) return;
+      if (samples.length < 10) {
+        const message = `No stable pitch on MIDI ${note}. Check the audio input and oscillator level.`;
+        trackingResult.textContent = 'Pitch not detected';
+        trackingDetail.textContent = message;
+        stopCalibration('No pitch detected', message);
+        showError(message);
+        return;
+      }
+
+      const measuredFrequency = median(samples);
+      if (note === LOW_NOTE) {
+        latestLowFrequency = measuredFrequency;
+        lowValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
+        highValue.textContent = 'Waiting for next C4';
+        expectedValue.textContent = `${(measuredFrequency * 4).toFixed(2)} Hz`;
+        trackingResult.textContent = 'Low reference refreshed';
+        trackingDetail.textContent = `Expected C4 is now 4 × ${measuredFrequency.toFixed(2)} Hz = ${(measuredFrequency * 4).toFixed(2)} Hz.`;
+      } else {
+        if (latestLowFrequency === null) continue;
+        const expectedFrequency = latestLowFrequency * 4;
+        const errorPerOctave = 1200 * Math.log2(measuredFrequency / expectedFrequency) / 2;
+        highValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
+        expectedValue.textContent = `${expectedFrequency.toFixed(2)} Hz`;
+        if (Math.abs(errorPerOctave) <= TOLERANCE_CENTS_PER_OCTAVE) {
+          goodComparisons++;
+          trackingResult.textContent = `In tune · ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)}¢ / octave`;
+          trackingDetail.textContent = `${goodComparisons} of ${REQUIRED_GOOD_CYCLES} consecutive checks within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave.`;
+          if (goodComparisons >= REQUIRED_GOOD_CYCLES) {
+            finishCalibration('Scaling is correct', `Two consecutive comparisons are within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave.`);
+            return;
+          }
+        } else {
+          goodComparisons = 0;
+          const direction = errorPerOctave < 0 ? 'UP' : 'DOWN';
+          trackingResult.textContent = `Adjust scale ${direction}`;
+          trackingDetail.textContent = `C4 measured ${measuredFrequency.toFixed(2)} Hz; expected ${expectedFrequency.toFixed(2)} Hz from the latest C2 reading. Error: ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)} cents per octave.`;
+        }
+      }
+    }
   }
 }
 
@@ -331,13 +360,33 @@ audioInputSelect.addEventListener('change', async () => {
   }
 });
 connectButton.addEventListener('click', connectDevices);
-rootNoteSelect.addEventListener('change', updateReferenceLabels);
-octaveSpanSelect.addEventListener('change', updateReferenceLabels);
-captureLowButton.addEventListener('click', () => capturePoint('low'));
-captureHighButton.addEventListener('click', () => capturePoint('high'));
+cycleButton.addEventListener('click', () => {
+  if (calibrationRunning) {
+    stopCalibration('Stopped by you', 'Press Start auto-scaling to run another check.');
+    return;
+  }
+  if (!audioStream) {
+    showError('Connect an audio input before starting auto-scaling.');
+    return;
+  }
+  if (!selectedOutput) {
+    showError('Select a MIDI output connected to your MIDI-to-CV interface.');
+    return;
+  }
+  goodComparisons = 0;
+  lowValue.textContent = 'Measuring…';
+  highValue.textContent = '— Hz';
+  expectedValue.textContent = '— Hz';
+  trackingResult.textContent = 'Starting MIDI 36';
+  trackingDetail.textContent = `The low reference will be measured first; MIDI 60 is expected at 4× that frequency.`;
+  setCalibrationState(true);
+  cycleStatus.textContent = 'Starting MIDI 36 (C2)';
+  cycleNote.textContent = 'A new frequency reference is measured on every cycle.';
+  const session = ++calibrationSession;
+  void runCalibration(session, selectedOutput);
+});
 window.addEventListener('pagehide', () => {
-  if (activeNote) releaseNote(activeNote.note, activeNote.output);
+  releaseActiveNote();
   if (audioStream) audioStream.getTracks().forEach(track => track.stop());
   if (audioContext) void audioContext.close();
 });
-updateReferenceLabels();
