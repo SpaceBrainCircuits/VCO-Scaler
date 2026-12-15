@@ -93,7 +93,7 @@
             </div>
             <span class="step-number">02</span>
           </div>
-          <p class="helper">Alternates MIDI 36 (C2) and 60 (C4) every 5 seconds. Each C4 reading is compared with 4× the latest C2 reading, so the reference frequency is recalculated every cycle.</p>
+          <p class="helper">Cycles through MIDI 36 (C2), 60 (C4), and 72 (C5), holding each note for 2 seconds. Both upper notes are compared with the latest C2 reference.</p>
 
           <div class="cycle-readout">
             <div class="cycle-state">
@@ -107,11 +107,11 @@
           <div class="result-card" id="result-card">
             <div class="comparison-grid">
               <div><span class="result-label">LATEST C2 / MIDI 36</span><strong id="low-value">— Hz</strong></div>
-              <div><span class="result-label">LATEST C4 / MIDI 60</span><strong id="high-value">— Hz</strong></div>
-              <div><span class="result-label">EXPECTED C4 (4× C2)</span><strong id="expected-value">— Hz</strong></div>
+              <div><span class="result-label" id="latest-note-label">LATEST UPPER NOTE</span><strong id="high-value">— Hz</strong></div>
+              <div><span class="result-label" id="expected-note-label">EXPECTED FREQUENCY</span><strong id="expected-value">— Hz</strong></div>
             </div>
             <div class="comparison-result" id="comparison-result" data-state="pending" aria-live="polite">
-              <span class="result-label">C4 DISTANCE FROM TARGET</span>
+              <span class="result-label" id="comparison-label">DISTANCE FROM TARGET</span>
               <strong id="tracking-result">Start the cycle to measure</strong>
             </div>
             <span class="result-detail" id="tracking-detail">The app checks for correct tracking within ±2 cents per octave.</span>
