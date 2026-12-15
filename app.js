@@ -13,8 +13,10 @@ const tunerNeedle = document.querySelector('#tuner-needle');
 const cycleDot = document.querySelector('#cycle-dot');
 const cycleStatus = document.querySelector('#cycle-status');
 const cyclePhase = document.querySelector('#cycle-phase');
+const cycleFrequency = document.querySelector('#cycle-frequency');
 const cycleNote = document.querySelector('#cycle-note');
 const cycleButton = document.querySelector('#cycle-button');
+const resultCard = document.querySelector('#result-card');
 const comparisonResult = document.querySelector('#comparison-result');
 const comparisonLabel = document.querySelector('#comparison-label');
 const lowValue = document.querySelector('#low-value');
@@ -266,6 +268,7 @@ function setCalibrationState(running) {
   midiOutputSelect.disabled = running;
   audioInputSelect.disabled = running;
   cycleDot.classList.toggle('active', running);
+  cycleNote.hidden = running;
   cycleButton.classList.toggle('stop', running);
   cycleButton.innerHTML = running
     ? 'Stop auto-scaling <span aria-hidden="true">■</span>'
@@ -303,15 +306,33 @@ async function runCalibration(session, output) {
         return;
       }
 
-      cycleStatus.textContent = note === LOW_NOTE ? 'GETTING REFERENCE' : 'CHECKING SCALE';
-      cyclePhase.textContent = `MIDI ${note} · ${note === LOW_NOTE ? 'REFERENCE' : 'COMPARE'}`;
-      cycleNote.textContent = `MIDI ${note} (${midiNoteName(note)}) · next note in ${NOTE_INTERVAL_MS / 1000} seconds`;
+      const currentNoteName = midiNoteName(note);
+      cycleStatus.textContent = currentNoteName;
+      cyclePhase.textContent = note === LOW_NOTE ? 'GETTING REFERENCE' : 'CHECKING SCALE';
+      cycleFrequency.textContent = 'Listening…';
+      resultCard.hidden = note === LOW_NOTE;
+      if (note !== LOW_NOTE) {
+        const octaveSpan = (note - LOW_NOTE) / 12;
+        const expectedFrequency = latestLowFrequency * 2 ** octaveSpan;
+        const targetNoteName = midiNoteName(note);
+        latestNoteLabel.textContent = `LATEST ${targetNoteName} / MIDI ${note}`;
+        expectedNoteLabel.textContent = `EXPECTED ${targetNoteName} (${2 ** octaveSpan}× C2)`;
+        comparisonLabel.textContent = `${targetNoteName} DISTANCE FROM TARGET`;
+        highValue.textContent = 'Measuring…';
+        expectedValue.textContent = `${expectedFrequency.toFixed(2)} Hz`;
+        comparisonResult.dataset.state = 'pending';
+        trackingResult.textContent = `Measuring ${targetNoteName}…`;
+        trackingDetail.textContent = 'Waiting for a stable pitch reading.';
+      }
       const startedAt = performance.now();
       const measureAfter = startedAt + SETTLE_TIME_MS;
       const noteEndsAt = startedAt + NOTE_INTERVAL_MS;
       const samples = [];
       while (performance.now() < noteEndsAt && calibrationRunning && session === calibrationSession) {
-        if (performance.now() >= measureAfter && detectedFrequency) samples.push(detectedFrequency);
+        if (performance.now() >= measureAfter && detectedFrequency) {
+          samples.push(detectedFrequency);
+          cycleFrequency.textContent = `${detectedFrequency.toFixed(2)} Hz`;
+        }
         await new Promise(resolve => setTimeout(resolve, 50));
       }
 
@@ -327,17 +348,10 @@ async function runCalibration(session, output) {
       }
 
       const measuredFrequency = median(samples);
+      cycleFrequency.textContent = `${measuredFrequency.toFixed(2)} Hz`;
       if (note === LOW_NOTE) {
         latestLowFrequency = measuredFrequency;
         lowValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
-        highValue.textContent = 'Waiting for C4';
-        expectedValue.textContent = `${(measuredFrequency * 4).toFixed(2)} Hz`;
-        latestNoteLabel.textContent = 'LATEST UPPER NOTE';
-        expectedNoteLabel.textContent = 'EXPECTED FREQUENCY';
-        comparisonLabel.textContent = 'DISTANCE FROM TARGET';
-        comparisonResult.dataset.state = 'pending';
-        trackingResult.textContent = 'Reference updated';
-        trackingDetail.textContent = `New C2 reference: ${measuredFrequency.toFixed(2)} Hz. Checking C4 and C5 against it.`;
       } else {
         if (latestLowFrequency === null) continue;
         const octaveSpan = (note - LOW_NOTE) / 12;
@@ -402,13 +416,15 @@ cycleButton.addEventListener('click', () => {
   lowValue.textContent = 'Measuring…';
   highValue.textContent = '— Hz';
   expectedValue.textContent = '— Hz';
+  cycleFrequency.textContent = 'Listening…';
+  resultCard.hidden = true;
   comparisonResult.dataset.state = 'pending';
   trackingResult.textContent = 'Waiting for C4 measurement';
   trackingDetail.textContent = 'First measure C2, then compare C4 (4×) and C5 (8×) with that fresh reference.';
   setCalibrationState(true);
-  cycleStatus.textContent = 'GETTING REFERENCE';
-  cyclePhase.textContent = 'MIDI 36 · REFERENCE';
-  cycleNote.textContent = 'A new frequency reference is measured on every cycle.';
+  cycleStatus.textContent = 'C2';
+  cyclePhase.textContent = 'GETTING REFERENCE';
+  cycleNote.textContent = '';
   const session = ++calibrationSession;
   void runCalibration(session, selectedOutput);
 });

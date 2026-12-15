@@ -168,6 +168,7 @@ select {
 .cycle-readout { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 0; border-top: 1px solid rgba(216, 229, 213, .09); }
 .cycle-state { display: grid; gap: 9px; min-width: 0; }
 .cycle-state strong { display: block; min-height: 1em; color: #eceeef; font: 700 clamp(32px, 5vw, 58px)/1 var(--display); letter-spacing: -.055em; }
+.cycle-frequency { color: #d3d7d9; font: 500 clamp(20px, 3vw, 30px)/1.1 var(--mono); }
 .cycle-note { color: #a0a6aa; font: 11px var(--mono); }
 .cycle-readout .live-dot { display: inline-block; background: #545d56; }
 .cycle-readout .live-dot.active { background: #c2c7ca; box-shadow: 0 0 8px rgba(190, 197, 201, .35); }
@@ -176,6 +177,7 @@ select {
 .button-cycle span { float: right; font-size: 17px; }
 .button-cycle.stop { border-color: #696e72; background: #2b2e31; color: #f0f1f2; }
 .result-card { display: grid; grid-template-columns: 1fr; gap: 15px; margin-top: 3px; padding: 20px; border: 1px solid #3b4044; border-radius: 7px; background: #141618; }
+.result-card[hidden] { display: none; }
 .comparison-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-bottom: 11px; border-bottom: 1px solid rgba(216, 229, 213, .09); }
 .comparison-grid > div { display: grid; gap: 6px; }
 .comparison-grid strong { color: #e0e3e5; font: 12px var(--mono); }

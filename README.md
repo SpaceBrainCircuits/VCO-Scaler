@@ -16,7 +16,7 @@ Then open `http://localhost:8000` in a browser with Web MIDI support, such as a 
 
 1. Select **Connect devices** and grant MIDI and microphone permissions.
 2. Select the MIDI output connected to your MIDI-to-CV interface and the audio input connected to the VCO.
-3. Start auto-scaling. The app shows **GETTING REFERENCE** while measuring MIDI 36 (C2), then checks MIDI 60 (C4) and MIDI 72 (C5). Each note is held for two seconds and its median pitch is measured.
+3. Start auto-scaling. The app shows **GETTING REFERENCE** with a large C2 indicator and live frequency, then shows C4 and C5 in turn with their live frequencies.
 4. After each C2 measurement, the app recalculates the C4 and C5 targets as four and eight times that reading. Each upper-note result shows its Hz distance from target: red means below target (adjust scale up), yellow means above (adjust down), and green means within tolerance.
 5. The cycle stops after both C4 and C5 are within ±2 cents per octave for two consecutive cycles. Stop it at any time with the same button.
 
