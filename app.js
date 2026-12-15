@@ -12,8 +12,10 @@ const meterLabel = document.querySelector('#meter-label');
 const tunerNeedle = document.querySelector('#tuner-needle');
 const cycleDot = document.querySelector('#cycle-dot');
 const cycleStatus = document.querySelector('#cycle-status');
+const cyclePhase = document.querySelector('#cycle-phase');
 const cycleNote = document.querySelector('#cycle-note');
 const cycleButton = document.querySelector('#cycle-button');
+const comparisonResult = document.querySelector('#comparison-result');
 const lowValue = document.querySelector('#low-value');
 const highValue = document.querySelector('#high-value');
 const expectedValue = document.querySelector('#expected-value');
@@ -286,17 +288,19 @@ async function runCalibration(session, output) {
   while (calibrationRunning && session === calibrationSession) {
     for (const note of [LOW_NOTE, HIGH_NOTE]) {
       if (!calibrationRunning || session !== calibrationSession) return;
+      const noteActivation = { note, output };
       try {
         sendNote(note, 100, output);
-        activeNote = { note, output };
+        activeNote = noteActivation;
       } catch (error) {
         showError(`Could not send MIDI note ${note}: ${error.message}`);
         stopCalibration('Could not send MIDI', 'Check that your MIDI output is still connected.');
         return;
       }
 
-      cycleStatus.textContent = `Measuring MIDI ${note} (${midiNoteName(note)})`;
-      cycleNote.textContent = `Hold steady · next note in ${NOTE_INTERVAL_MS / 1000} seconds`;
+      cycleStatus.textContent = note === LOW_NOTE ? 'GETTING REFERENCE' : 'CHECKING SCALE';
+      cyclePhase.textContent = `MIDI ${note} · ${note === LOW_NOTE ? 'REFERENCE' : 'COMPARE'}`;
+      cycleNote.textContent = `MIDI ${note} (${midiNoteName(note)}) · next note in ${NOTE_INTERVAL_MS / 1000} seconds`;
       const startedAt = performance.now();
       const measureAfter = startedAt + SETTLE_TIME_MS;
       const noteEndsAt = startedAt + NOTE_INTERVAL_MS;
@@ -306,8 +310,8 @@ async function runCalibration(session, output) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
 
-      releaseActiveNote();
       if (!calibrationRunning || session !== calibrationSession) return;
+      if (activeNote === noteActivation) releaseActiveNote();
       if (samples.length < 10) {
         const message = `No stable pitch on MIDI ${note}. Check the audio input and oscillator level.`;
         trackingResult.textContent = 'Pitch not detected';
@@ -323,17 +327,20 @@ async function runCalibration(session, output) {
         lowValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
         highValue.textContent = 'Waiting for next C4';
         expectedValue.textContent = `${(measuredFrequency * 4).toFixed(2)} Hz`;
-        trackingResult.textContent = 'Low reference refreshed';
+        comparisonResult.dataset.state = 'pending';
+        trackingResult.textContent = 'Waiting for C4 measurement';
         trackingDetail.textContent = `Expected C4 is now 4 × ${measuredFrequency.toFixed(2)} Hz = ${(measuredFrequency * 4).toFixed(2)} Hz.`;
       } else {
         if (latestLowFrequency === null) continue;
         const expectedFrequency = latestLowFrequency * 4;
         const errorPerOctave = 1200 * Math.log2(measuredFrequency / expectedFrequency) / 2;
+        const differenceHz = measuredFrequency - expectedFrequency;
         highValue.textContent = `${measuredFrequency.toFixed(2)} Hz`;
         expectedValue.textContent = `${expectedFrequency.toFixed(2)} Hz`;
         if (Math.abs(errorPerOctave) <= TOLERANCE_CENTS_PER_OCTAVE) {
           goodComparisons++;
-          trackingResult.textContent = `In tune · ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)}¢ / octave`;
+          comparisonResult.dataset.state = 'close';
+          trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz from target · IN RANGE`;
           trackingDetail.textContent = `${goodComparisons} of ${REQUIRED_GOOD_CYCLES} consecutive checks within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave.`;
           if (goodComparisons >= REQUIRED_GOOD_CYCLES) {
             finishCalibration('Scaling is correct', `Two consecutive comparisons are within ±${TOLERANCE_CENTS_PER_OCTAVE} cents per octave.`);
@@ -341,9 +348,10 @@ async function runCalibration(session, output) {
           }
         } else {
           goodComparisons = 0;
-          const direction = errorPerOctave < 0 ? 'UP' : 'DOWN';
-          trackingResult.textContent = `Adjust scale ${direction}`;
-          trackingDetail.textContent = `C4 measured ${measuredFrequency.toFixed(2)} Hz; expected ${expectedFrequency.toFixed(2)} Hz from the latest C2 reading. Error: ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)} cents per octave.`;
+          const direction = differenceHz < 0 ? 'below' : 'above';
+          comparisonResult.dataset.state = differenceHz < 0 ? 'under' : 'over';
+          trackingResult.textContent = `${Math.abs(differenceHz).toFixed(2)} Hz ${direction} target`;
+          trackingDetail.textContent = `Adjust scale ${differenceHz < 0 ? 'up' : 'down'} · ${errorPerOctave >= 0 ? '+' : ''}${errorPerOctave.toFixed(1)} cents per octave.`;
         }
       }
     }
@@ -377,10 +385,12 @@ cycleButton.addEventListener('click', () => {
   lowValue.textContent = 'Measuring…';
   highValue.textContent = '— Hz';
   expectedValue.textContent = '— Hz';
-  trackingResult.textContent = 'Starting MIDI 36';
+  comparisonResult.dataset.state = 'pending';
+  trackingResult.textContent = 'Waiting for C4 measurement';
   trackingDetail.textContent = `The low reference will be measured first; MIDI 60 is expected at 4× that frequency.`;
   setCalibrationState(true);
-  cycleStatus.textContent = 'Starting MIDI 36 (C2)';
+  cycleStatus.textContent = 'GETTING REFERENCE';
+  cyclePhase.textContent = 'MIDI 36 · REFERENCE';
   cycleNote.textContent = 'A new frequency reference is measured on every cycle.';
   const session = ++calibrationSession;
   void runCalibration(session, selectedOutput);

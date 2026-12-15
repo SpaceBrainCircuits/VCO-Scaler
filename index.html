@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101311">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c4f36b'/%3E%3Ctext x='7' y='24' font-family='Arial' font-size='25' font-weight='700' fill='%23172010'%3EV%3C/text%3E%3C/svg%3E">
+    <meta name="theme-color" content="#101112">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238f969b'/%3E%3Ctext x='7' y='24' font-family='Arial' font-size='25' font-weight='700' fill='%23101112'%3EV%3C/text%3E%3C/svg%3E">
     <title>VCO Scaler</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="app.js"></script>
@@ -88,8 +88,8 @@
         <div class="calibration panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">02 / AUTO SCALE CHECK</p>
-              <h2>Cycle and compare</h2>
+              <p class="eyebrow">02 / AUTO SCALE</p>
+              <h2>Scale check</h2>
             </div>
             <span class="step-number">02</span>
           </div>
@@ -97,8 +97,8 @@
 
           <div class="cycle-readout">
             <div class="cycle-state">
-              <span class="point-label"><span class="live-dot" id="cycle-dot"></span>CALIBRATION</span>
-              <strong id="cycle-status">Ready to start</strong>
+              <span class="point-label"><span class="live-dot" id="cycle-dot"></span><span id="cycle-phase">CALIBRATION</span></span>
+              <strong id="cycle-status" aria-live="polite">Ready to start</strong>
               <span class="cycle-note" id="cycle-note">Waiting for MIDI and audio connections</span>
             </div>
             <button class="button button-cycle" id="cycle-button" type="button">Start auto-scaling <span aria-hidden="true">↻</span></button>
@@ -110,8 +110,11 @@
               <div><span class="result-label">LATEST C4 / MIDI 60</span><strong id="high-value">— Hz</strong></div>
               <div><span class="result-label">EXPECTED C4 (4× C2)</span><strong id="expected-value">— Hz</strong></div>
             </div>
-            <span class="result-value" id="tracking-result">Start the cycle to measure</span>
-            <span class="result-detail" id="tracking-detail">The app will keep checking until tracking is within ±2 cents per octave for two consecutive cycles.</span>
+            <div class="comparison-result" id="comparison-result" data-state="pending" aria-live="polite">
+              <span class="result-label">C4 DISTANCE FROM TARGET</span>
+              <strong id="tracking-result">Start the cycle to measure</strong>
+            </div>
+            <span class="result-detail" id="tracking-detail">The app checks for correct tracking within ±2 cents per octave.</span>
           </div>
         </div>
       </section>
